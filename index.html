@@ -1,0 +1,964 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+    <meta charset="UTF-8"> <!-- Xarakterlərin kodlaşdırması (UTF-8 dəstəyi) -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"> <!-- Mobil ekran uyğunluğu -->
+    <title>Müştəri Dəstəyi</title>
+    <style>
+        /* --- RƏNG VƏ TEMA DƏYİŞƏNLƏRİ --- */
+        :root {
+            --bg-color: #f0f2f5;          /* Səhifənin ümumi arxa planı */
+            --chat-bg: #ffffff;           /* Söhbət bölgəsinin ağ rəngi */
+            --my-msg-bg: #0084ff;         /* Mənim mesajımın göy rəngi */
+            --my-msg-text: #ffffff;       /* Mənim mesajımın ağ yazı rəngi */
+            --other-msg-bg: #e4e6eb;      /* Qarşı tərəfin mesajının boz rəngi */
+            --other-msg-text: #000000;    /* Qarşı tərəfin mesajının qara yazı rəngi */
+            --header-bg: #0084ff;         /* Başlıqın göy rəngi */
+            --record-active: #ff3b30;     /* Səs yazarkən qırmızı rəng */
+        }
+
+        /* --- ÜMUMI SƏHİFƏ TƏNZİMLƏMƏLƏRİ --- */
+        * { box-sizing: border-box; } /* Elementlərin ölçüsünün padding/border daxil hesablanması */
+        
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; /* Sistem şrifti */
+            background-color: var(--bg-color); /* Arxa plan rəngi */
+            margin: 0; /* Kənar boşluqları sıfırla */
+            display: flex; /* Flexbox rejimi */
+            justify-content: center; /* Üfüqi mərkəzləşdirmə */
+            height: 100vh; /* Tam ekran hündürlüyü */
+            align-items: center; /* Şaquli mərkəzləşdirmə */
+            color: #333; /* Əsas mətn rəngi */
+        }
+
+        /* --- SÖHBƏT KONTEYNERİ --- */
+        .chat-wrapper { 
+            width: 100%; /* Eni tam doldur */
+            max-width: 480px; /* Maksimum en (mobil görünüş üçün) */
+            height: 90vh; /* Hündürlük */
+            background: var(--chat-bg); /* Ağ fon */
+            border-radius: 16px; /* Künclərin yuvarlaqlığı */
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1); /* Kölgə effekti */
+            display: flex; /* İçəridəki elementləri düzgün yerləşdirmək üçün */
+            flex-direction: column; /* Şaquli istiqamət */
+            overflow: hidden; /* Kənarda qalan hissələri gizlət */
+            position: relative; /* Mütləq yerləşdirmə üçün əsas */
+        }
+        
+        /* --- BAŞLIQ (HEADER) --- */
+        .chat-header { 
+            display: flex; /* Elementləri yan-yana düzült */
+            justify-content: space-between; /* Başlıq və düymələri kənarlara yay */
+            align-items: center; /* Şaquli mərkəzləşdirmə */
+            padding: 15px 20px; /* Daxili boşluq */
+            background-color: var(--header-bg); /* Göy fon */
+            color: white; /* Ağ yazı */
+            font-weight: 600; /* Qalın şrift */
+        }
+
+        .zibilonline { display: flex; align-items: center; gap: 8px; } /* Status və təmizləmə düyməsi qrupu */
+
+        .status-indicator { 
+            display: flex; align-items: center; font-size: 13px; /* Status görünüşü */
+            background: rgba(255,255,255,0.2); /* Yarım şəffaf ağ fon */
+            padding: 4px 10px; /* Daxili boşluq */
+            border-radius: 20px; /* Yumru forma */
+            gap: 5px; /* Nöqtə və yazı arası məsafə */
+        }
+
+        .dot { 
+            width: 10px; height: 10px; /* Nöqtə ölçüləri */
+            border-radius: 50%; /* Dairə forması */
+            background: #ccc; /* Boz rəng (bağlı vəziyyət) */
+            transition: background 0.3s ease; /* Rəng dəyişikliyi üçün animasiya */
+        }
+
+        .dot.active { background: #4cd137; box-shadow: 0 0 8px #4cd137; } /* Yaşıl rəng (onlayn vəziyyət) */
+
+        #clearAllBtn { background: none; border: none; cursor: pointer; padding: 0; } /* Təmizləmə düyməsi tənzimləmələri */
+        #clearAllBtn:hover svg { stroke: #ff3b30; } /* Üstünə gələndə rəngi qırmızı olsun */
+
+        /* --- MESAJLAR SAHƏSİ --- */
+        .messages-area { 
+            flex: 1; /* Qalan bütün yeri tut */
+            padding: 20px; /* Daxili boşluq */
+            overflow-y: auto; /* Şaquli sürüşdürmə (scroll) */
+            display: flex; /* Mesajları aşağıdan yuxarı düzüldü */
+            flex-direction: column; /* Alt-alta sıra */
+            gap: 2px; /* Mesajlar arası boşluq */
+            background-color: #fff; /* Ağ fon */
+            scroll-behavior: smooth; /* Sürüşdürməni yumşat */
+        }
+
+        .date-separator { 
+            align-self: center; /* Tarixi mərkəzdə göstər */
+            background: #e1f3fb; /* Açıq mavi fon */
+            color: #555; /* Boz yazı */
+            font-size: 12px; /* Kiçik şrift */
+            padding: 4px 12px; /* Daxili boşluq */
+            border-radius: 8px; /* Küncləri yuvarlaq */
+            margin: 15px 0 10px 0; /* Xarici boşluq */
+            text-align: center; /* Mətn mərkəzdə */
+            font-weight: 500; /* Şrift qalınlığı */
+            box-shadow: 0 1px 1px rgba(0,0,0,0.05); /* Hələ də yüngül kölgə */
+        }
+
+        /* --- MESAJ BALONLARI --- */
+        .message { 
+            max-width: 75%; /* Maksimum en */
+            padding: 10px 16px; /* Daxili boşluq */
+            border-radius: 18px; /* Balon forması */
+            font-size: 15px; /* Yazı ölçüsü */
+            line-height: 1.4; /* Sətir aralığı */
+            position: relative; /* Mütləq yerləşdirmə üçün */
+            word-wrap: break-word; /* Uzun sözləri sətiri böl */
+            animation: slideIn 0.3s ease; /* Gəlmə animasiyası */
+            background-color: var(--other-msg-bg); /* Qarşı tərəf rəngi (boz) */
+            color: var(--other-msg-text); /* Qarşı tərəf yazı rəngi */
+            border-bottom-left-radius: 4px; /* Sol alt künc kəsik (mesaj şaqulu göstəricisi) */
+            display: inline-block; /* Satır daxilində blok */
+        }
+
+        .message.me { 
+            background-color: var(--my-msg-bg); /* Mənim mesajım (göy) */
+            color: var(--my-msg-text); /* Mənim yazım (ağ) */
+            border-bottom-left-radius: 18px; /* Sol alt künc bütöv */
+            border-bottom-right-radius: 4px; /* Sağ alt künc kəsik */
+        }
+
+        .message img { max-width: 100%; border-radius: 8px; display: block; cursor: pointer; } /* Şəkil tənzimləmələri */
+
+        .message-entry { display: flex; flex-direction: column; margin-bottom: 10px; width: 100%; } /* Mesaj konteyneri */
+        .message-entry.me { align-items: flex-end; } /* Mənim mesajlarımı sağa düzült */
+        .message-entry.them { align-items: flex-start; } /* Gələn mesajları sola düzült */
+
+        /* --- META MƏLUMATLARI (Saat və Status) --- */
+        .msg-meta { 
+            font-size: 11px; /* Çox kiçik yazı */
+            margin-top: 2px; /* Mesajdan 2px aşağı */
+            text-align: right; /* Sağa düzül */
+            display: flex; 
+            justify-content: flex-end; /* Flex bitişik nöqtəsi sağda */
+            gap: 4px; /* Saat və işarə arası */
+            align-items: center; /* Şaquli mərkəz */
+            float: right; /* sağa float et */
+            margin-left: 10px; /* Mesaj mətnindən sağa */
+        }
+
+        .msg-time { color: rgb(26 72 115 / 52%); } /* Saat rəngi (mavi çalarlı) */
+        .message:not(.me) .msg-time { color: rgba(0,0,0,0.5); } /* Gələn mesajın saati (boz) */
+
+        .msg-status { font-size: 14px; line-height: 14px; transition: color 0.3s ease; } /* Qırmızı/mavi işarələr */
+        .msg-status.sent { color: #999; } /* Göndərildi (boz) */
+        .msg-status.delivered { color: #999; } /* Çatdırıldı (boz) */
+        .msg-status.read { color: #34b7f3 !important; font-weight: bold; } /* Oxundu (mavi) */
+
+        /* --- SƏS PLEYERİ --- */
+        .audio-player-wrapper { display: flex; align-items: center; gap: 10px; width: 200px; margin-top: 5px; } /* Səs player konteyneri */
+        
+        .play-btn { 
+            background: rgba(255,255,255,0.2); /* Yarım şəffaf fon */
+            border: none; cursor: pointer; /* Sərhədsiz, əl işarəsi */
+            width: 36px; height: 36px; /* Kvadrat ölçü */
+            border-radius: 50%; /* Dairə forması */
+            display: flex; align-items: center; justify-content: center; /* Mərkəzdə ikon */
+            color: inherit; /* Rəngi atasından al */
+            transition: background 0.2s; /* Fon dəyişikliyi animasiyası */
+            flex-shrink: 0; /* Kiçilməz */
+            padding: 0; 
+        }
+
+        .play-btn svg { width: 16px; height: 16px; fill: currentColor; display: block; } /* İkon tənzimləmələri */
+        
+        .message.me .play-btn:hover { background: rgba(255,255,255,0.3); } /* Mənim mesajimdakı düymə hover effekti */
+        .message:not(.me) .play-btn:hover { background: rgba(0,0,0,0.1); } /* Gələn mesajdakı düymə hover effekti */
+
+        .progress-container { 
+            flex: 1; /* Qalan yeri doldur */
+            height: 4px; /* Qabarın hündürlüyü */
+            background-color: rgba(0,0,0,0.1); /* Lətif fon */
+            border-radius: 2px; /* Küncləri yuvarlaq */
+            overflow: hidden; /* Xaricdə qalanları gizlət */
+            position: relative; 
+        }
+
+        .progress-bar-fill { 
+            height: 100%; /* Tam hündürlük */
+            background-color: currentColor; /* Rəng mətnin rəngi ilə eynidir */
+            width: 0%; /* Başlanğıc eni 0 */
+            transition: width 0.1s linear; /* En dəyişikliyi yumşaq olsun */
+        }
+
+        .duration { font-size: 11px; opacity: 0.7; font-family: monospace; min-width: 30px; text-align: right; } /* Vaxt göstəricisi */
+
+        /* --- GİRİŞ SAHƏSİ (INPUT) --- */
+        .input-area { 
+            padding: 12px 15px; /* Daxili boşluq */
+            background: #f9f9f9; /* Boz fon */
+            border-top: 1px solid #eee; /* Üstdən incə sərhəd */
+            display: flex; gap: 10px; /* Elementlər arası boşluq */
+            align-items: center; /* Mərkəzləşdir */
+            flex-shrink: 0; /* Kiçilməyən */
+        }
+
+        .icon-btn { 
+            background: none; border: none; font-size: 20px; cursor: pointer; /* İkon düyməsi ümumi stil */
+            color: #555; padding: 8px; border-radius: 50%; 
+            transition: background 0.2s; /* Hover animasiyası */
+            display: flex; align-items: center; justify-content: center; /* Mərkəzdə ikon */
+        }
+        
+        .icon-btn:hover { background-color: #e4e6eb; } /* Üstünə gələndə fon dəyişir */
+
+        input[type="text"] { 
+            flex: 1; /* Qalan yeri tut */
+            padding: 10px 15px; /* Daxili boşluq */
+            border: 1px solid #ddd; /* Sərhəd */
+            border-radius: 20px; /* Yumru künclər */
+            outline: none; /* Fokusta olan kənar xətti sil */
+            font-size: 15px; background: white; /* Şrift və fon */
+        }
+        
+        input[type="text"]:focus { border-color: var(--header-bg); } /* Yazarkən sərhəd rəngini mavi et */
+
+        .btn-send { 
+            background-color: var(--header-bg); color: white; border: none; /* Göndər düyməsi */
+            width: 40px; height: 40px; border-radius: 50%; cursor: pointer; /* Dairə forması */
+            display: flex; align-items: center; justify-content: center; /* Mərkəzdə ox */
+            font-size: 18px; transition: transform 0.2s; /* Ölçü dəyişmə animasiyası */
+        }
+        
+        .btn-send:hover { transform: scale(1.05); } /* Üstünə gələndə bir az böyür */
+        
+        #fileInput { display: none; } /* Fayl seçəcəyi gizlət (şəkil düyməsi ilə açacağıq) */
+        
+        #recordBtn.recording { 
+            background-color: var(--record-active); color: white; /* Yazarkən qırmızı olsun */
+            animation: pulse 1.5s infinite; /* Nəbzz kimi oynasın */
+        }
+
+        /* --- ANİMASİYALAR --- */
+        @keyframes pulse { 
+            0% { box-shadow: 0 0 0 0 rgba(255, 59, 48, 0.4); } 
+            70% { box-shadow: 0 0 0 10px rgba(255, 59, 48, 0); } 
+            100% { box-shadow: 0 0 0 0 rgba(255, 59, 48, 0); } 
+        } /* Qırmızı halqa animasiyası */
+
+        @keyframes slideIn { 
+            from { opacity: 0; transform: translateY(10px); } 
+            to { opacity: 1; transform: translateY(0); } 
+        } /* Mesaj aşağıdan yuxarı gəlir */
+
+        /* --- TOAST (XƏBƏRDARLIQ) MESAJI --- */
+        #toast-container { 
+            position: absolute; top: 70px; left: 50%; transform: translateX(-50%); /* Mərkəzdə yuxarı */
+            z-index: 100; width: 80%; display: flex; flex-direction: column; gap: 10px; pointer-events: none; 
+        }
+
+        .toast { 
+            background: rgba(0,0,0,0.8); color: white; padding: 10px 15px; /* Qara fon, ağ yazı */
+            border-radius: 8px; font-size: 13px; text-align: center; /* Görünüş */
+            animation: fadeInOut 3s forwards; /* Gəlib gedən animasiya */
+        }
+
+        @keyframes fadeInOut { 
+            0% { opacity: 0; transform: translateY(-10px); } 
+            10% { opacity: 1; transform: translateY(0); } 
+            90% { opacity: 1; transform: translateY(0); } 
+            100% { opacity: 0; transform: translateY(-10px); } 
+        }
+    </style>
+</head>
+<body>
+    <!-- Əsas söhbət konteyneri -->
+    <div class="chat-wrapper">
+        <!-- Xəbərdarlıq mesajlarının yerləşəcəyi yer -->
+        <div id="toast-container"></div>
+
+        <!-- Başlıq hissəsi -->
+        <div class="chat-header">
+            <div style="display: flex; align-items: center; gap: 10px;">
+                <div>
+                    <div style="font-size: 16px;">Müştəri dəstəyi</div> <!-- Başlıq -->
+                    <div id="headerSubtext" style="font-size: 11px; opacity: 0.8; font-weight: normal;">Yüklənir...</div> <!-- Alt başlıq -->
+                </div>
+            </div>
+            
+            <!-- Status və Təmizləmə hissəsi -->
+            <div class="zibilonline">
+                <div class="status-indicator">
+                    <div id="statusDot" class="dot"></div> <!-- Yaşıl/Boz nöqtə -->
+                    <span id="statusText">Bağlanır...</span> <!-- Status mətni -->
+                </div>
+                <!-- Təmizləmə (Səbət) düyməsi -->
+                <button id="clearAllBtn" title="Hamısını sil">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" stroke="#e1f3fb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="3 6 5 6 21 6"></polyline>
+                        <path d="M19 6l-1 14H6L5 6"></path>
+                        <path d="M10 11v6"></path>
+                        <path d="M14 11v6"></path>
+                    </svg>
+                </button>
+            </div>
+        </div>
+
+        <!-- Mesajların yerləşdiyi bölgə -->
+        <div class="messages-area" id="messages"></div>
+
+        <!-- Yazı və fayl göndərmə bölməsi -->
+        <form id="publish" class="input-area">
+            <button type="button" class="icon-btn btn-file" id="uploadBtn">📷</button> <!-- Şəkil yüklə -->
+            <input type="file" id="fileInput" accept="image/*"> <!-- Gizli fayl input -->
+            
+            <button type="button" class="icon-btn" id="recordBtn">🎤</button> <!-- Səs yazma -->
+            
+            <input type="text" id="messageInput" placeholder="Mesaj yazın..." autocomplete="off" /> <!-- Mətn yazmaq üçün -->
+            
+            <button type="submit" class="btn-send" id="sendBtn">➤</button> <!-- Göndər düyməsi -->
+        </form>
+    </div>
+
+    <script>
+        // --- ROL TƏYİNATI (URL-ə görə avtomatik) ---
+        const path = window.location.pathname; // Hazırkı səhifə yolunu al
+        let MY_NAME = ""; // İstifadəçi adı dəyişəni
+        let headerText = ""; // Başlıq mətni
+
+        // Əgər admin səhifəsindəyiksə
+        if (path === '/admin' || path === '/admin/') {
+            headerText = "Müştəri: adı";
+            MY_NAME = "Operator: Sizin Adınız";
+        } else { // Əks halda müştəri səhifəsindəyik
+            headerText = "Operator: adı";
+            MY_NAME = "Müştəri: Sizin Adınız";
+        }
+
+        // Başlıq mətnini yenilə
+        document.getElementById('headerSubtext').textContent = headerText;
+
+        // --- QLOBAL DƏYİŞƏNLƏR ---
+        let mediaRecorder = null; // Səs yazı aparatı
+        let isRecording = false; // Yazırmı?
+        let audioChunks = []; // Səs parçaları
+        let selectedFile = null; // Seçilmiş şəkil
+        let lastDisplayedDate = null; // Son görünən tarix (tarix ayırcısı üçün)
+        
+        // Yaddaş açarı (admin və müştəri üçün fərqli)
+        const STORAGE_KEY = path.includes('/admin') ? 'blue_ticks_chat_v1_admin' : 'blue_ticks_chat_v1_client';
+        
+        // Pleyer ikonları (SVG)
+        const playIconSvg = '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>';
+        const pauseIconSvg = '<svg viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>';
+
+        // DOM elementlərini seçmək
+        const form = document.getElementById('publish'); 
+        const input = document.getElementById('messageInput'); 
+        const messagesDiv = document.getElementById('messages');
+        const statusDot = document.getElementById('statusDot'); 
+        const statusText = document.getElementById('statusText');
+        const recordBtn = document.getElementById('recordBtn'); 
+        const fileInput = document.getElementById('fileInput');
+        const uploadBtn = document.getElementById('uploadBtn'); 
+        const sendBtn = document.getElementById('sendBtn');
+
+       // Rola görə WebSocket URL-ni düzəldir
+const isAdmin = window.location.pathname === '/admin';
+const wsUrl = isAdmin ? 'ws://localhost:8080/ws?role=admin' : 'ws://localhost:8080/ws?role=customer';
+
+const socket = new WebSocket(wsUrl);
+        socket.onopen = () => { 
+    updateStatus(true); 
+    // Sistem mesajı əlavə etmək istəyirsinizsə burada edə bilərsiniz, amma ekranı təmiz saxlamaq daha yaxşıdır.
+    // addSystemMessage("Serverə qoşuldu."); 
+    
+    // İŞƏ DİQQƏT: Səhifəni təmizləyirik ki, Serverdən gələn düzgün tarixçə ilə əvəz etsin.
+    // Bu "qarışıq göy/boz xətt" problemini həll edir.
+    messagesDiv.innerHTML = ''; 
+    lastDisplayedDate = null;
+};
+
+        // --- KÖMƏKÇİ FUNKSİYALAR ---
+
+        // Söhbət tarixçəsini yaddaşa (localStorage) yazır
+        function saveChatHistory(msgData) {
+            try {
+                let history = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); // Köhnə məlumatı al
+                const existingIndex = history.findIndex(msg => msg.id === msgData.id); // Eyni ID varlı?
+                
+                if (existingIndex !== -1) { 
+                    // Varsa, məlumatı yenilə (məsələn: statusu oxundu et)
+                    history[existingIndex] = { ...history[existingIndex], ...msgData }; 
+                } else { 
+                    // Yoxdusa, yenisini əlavə et
+                    history.push(msgData); 
+                }
+                
+                // Tarixçəni maksimum 10 mesajla məhdudlaşdır (yaddaş dolmasın deyə)
+                if (history.length > 10) { 
+                    history = history.slice(history.length - 10); 
+                }
+                
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(history)); // Yaddaşa yaz
+            } catch (e) { 
+                console.error("Yaddaş dolub!", e); 
+                localStorage.removeItem(STORAGE_KEY); // Xəta varsa sil
+            }
+        }
+
+        // Yaddaşdan söhbət tarixçəsini oxuyur və ekrana çıxarır
+        function loadChatHistory() {
+            try {
+                const history = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+                if (history.length === 0) return; // Boşdursa, dayan
+                
+                lastDisplayedDate = null; // Tarix ayırcısını sıfırla
+                history.forEach(msg => {
+                    // Tarix ayırcısı əlavə et
+                    if (msg.timestamp) {
+                        const messageDateStr = formatDate(msg.timestamp);
+                        if (messageDateStr !== lastDisplayedDate) { 
+                            addDateSeparator(messageDateStr); 
+                            lastDisplayedDate = messageDateStr; 
+                        }
+                    }
+                    
+                    // Vaxt və kimin göndərdiyi məlumatları
+                    const displayTime = formatTime(msg.timestamp);
+                    const isMe = msg.sender === 'me';
+                    const name = msg.senderName || MY_NAME;
+
+                    // Mesaj növünə görə ekrana çap et
+                    if (msg.type === 'audio') { 
+                        renderAudioMessage(msg.data, isMe, displayTime, msg.id, msg.status, name); 
+                    } else if (msg.type === 'file') { 
+                        renderImageMessage(msg.data, isMe, displayTime, msg.id, msg.status, name); 
+                    } else { 
+                        renderTextMessage(msg.text, isMe, displayTime, msg.id, msg.status, name); 
+                    }
+                });
+                scrollToBottom(); // Ən son mesaja get
+            } catch (e) { 
+                console.error("Tarixçə yüklənə bilmədi:", e); 
+            }
+        }
+
+        // Timestamp-i Saat:Dəqiqə formatına salır
+        function formatTime(timestamp) { 
+            return (typeof timestamp === 'number') 
+                ? new Date(timestamp).toLocaleTimeString('az-AZ', { hour: '2-digit', minute: '2-digit' }) 
+                : timestamp; 
+        }
+
+        // Timestamp-i Tarix (Gün Ay İl) formatına salır
+        function formatDate(timestamp) {
+            const d = new Date(timestamp);
+            const day = d.getDate();
+            const month = ["yanvar","fevral","mart","aprel","may","iyun","iyul","avqust","sentyabr","oktyabr","noyabr","dekabr"][d.getMonth()];
+            const year = d.getFullYear();
+            return `${day} ${month} ${year}`;
+        }
+
+        // --- SERVERDƏN GƏLƏN MƏLUMATLARI İDLƏYİR ---
+      socket.onmessage = (event) => {
+    try {
+        const data = JSON.parse(event.data);
+        const isMe = data.sender === 'me';
+
+          // --- 1. HISSƏ: TARİXÇƏNİ (HISTORY) YÜKLƏMƏK ---
+        if (data.type === 'history') {
+            // Gələn bütün köhnə mesajları ekrana əlavə et
+            data.messages.forEach(oldMsg => {
+                // Tarix ayırcısı yoxla
+                if (oldMsg.timestamp) {
+                    const dStr = formatDate(oldMsg.timestamp);
+                    if (dStr !== lastDisplayedDate) {
+                        addDateSeparator(dStr);
+                        lastDisplayedDate = dStr;
+                    }
+                }
+                
+                // Mesajı növünə görə ekrana çək
+                const time = formatTime(oldMsg.timestamp);
+                if (oldMsg.type === 'audio') {
+                    renderAudioMessage(oldMsg.data, oldMsg.sender === 'me', time, oldMsg.id, oldMsg.status, oldMsg.senderName);
+                } else if (oldMsg.type === 'file') {
+                    renderImageMessage(oldMsg.data, oldMsg.sender === 'me', time, oldMsg.id, oldMsg.status, oldMsg.senderName);
+                } else {
+                    renderTextMessage(oldMsg.text, oldMsg.sender === 'me', time, oldMsg.id, oldMsg.status, oldMsg.senderName);
+                }
+
+                // --- YENİLİMƏ: Tarixçəyə düşən mesajlar üçün avtomatik "Oxundu" bildirişi ---
+                // Əgər bu mesaj qarşı tərəfindən gəlibdirsə (mənim deyiləm), deməli mən onu oxudum.
+                if (oldMsg.sender === 'them') {
+                    sendReadReceipt(oldMsg.id);
+                }
+                // -------------------------------------------------------------------------
+            });
+            scrollToBottom(); 
+            return; 
+        }
+
+        // --- 2. HISSƏ: ADİ MESAJLAR VƏ SİSTEM ƏMRLƏRİ ---
+        
+        // Əgər tarixçənin təmizlənməsi əmri gəlibsə
+        if (data.type === 'clear_history') { 
+            localStorage.removeItem(STORAGE_KEY); // Brauzer yaddaşını təmizlə (ehtiyac yoxdur amma qalsın)
+            messagesDiv.innerHTML = ''; // Ekranı təmizlə
+            lastDisplayedDate = null; 
+            showToast("Söhbət təmizləndi."); 
+            return; 
+        }
+
+        // Əgər "oxundu" statusu gəlibsə (Read Receipt)
+        if (data.type === 'read_receipt') { 
+            updateMessageStatus(data.id, 'read'); // Mesajın altındakı xətti dəyiş
+            return; 
+        }
+
+        // Tarix ayırcısını yoxla (Yeni gələn mesajlar üçün)
+        if (data.timestamp) {
+            const messageDateStr = formatDate(data.timestamp);
+            if (messageDateStr !== lastDisplayedDate) { 
+                addDateSeparator(messageDateStr); 
+                lastDisplayedDate = messageDateStr; 
+            }
+        }
+
+        // Əgər mənə gələn mesajdırsa, serverə "oxundu" bildirişi göndər
+        if (!isMe) sendReadReceipt(data.id);
+
+        // Əgər bu mesaj artıq ekranda varsa (məsələn statusu yenilənir)
+        const existingMsg = document.getElementById(data.id);
+        if (existingMsg) {
+            const timeSpan = existingMsg.querySelector('.msg-time');
+            if (timeSpan && data.timestamp) timeSpan.textContent = formatTime(data.timestamp);
+            if (data.status) updateMessageStatus(data.id, data.status);
+            // Tarixçə modunda olduğumuz üçün localStorage-ə yazmağa ehtiyac yoxdur
+            return; 
+        }
+
+        // Yeni mesajdırsa, ekrana əlavə et
+        const displayTime = formatTime(data.timestamp);
+        const senderName = data.senderName || MY_NAME;
+
+        if (data.type === 'audio') { 
+            renderAudioMessage(data.data, isMe, displayTime, data.id, data.status, senderName); 
+        } else if (data.type === 'file') { 
+            renderImageMessage(data.data, isMe, displayTime, data.id, data.status, senderName); 
+        } else { 
+            renderTextMessage(data.text, isMe, displayTime, data.id, data.status, senderName); 
+        }
+        
+        // Tarixçə modunda localStorage-dan istifadə etmirik, amma kodu pozmamaq üçün qalsın
+        saveChatHistory(data); 
+    } catch (err) { 
+        console.error("Xəta:", err); 
+    }
+};
+        // --- GÖNDƏRİLMƏ HADİSƏLƏRİ ---
+
+        // Formu göndərkən (Enter və ya Göndər düyməsi)
+        form.addEventListener("submit", (e) => {
+            e.preventDefault(); // Səhifənin yenilənməsinin qarşısını al
+            
+            // Əgər fayl seçilibsə, faylı göndər
+            if (selectedFile) { 
+                sendFile(selectedFile); 
+                return; 
+            }
+
+            // Mətni göndər
+            const text = input.value.trim(); 
+            if (!text) return; // Boşdursa göndərmə
+
+            const timestamp = Date.now();
+            const todayDate = formatDate(timestamp);
+            
+            // Tarix ayırcısı
+            if (todayDate !== lastDisplayedDate) { 
+                addDateSeparator(todayDate); 
+                lastDisplayedDate = todayDate; 
+            }
+
+            // Müvəqqəti ID yarad (server cavab verənə qədər)
+            const tempId = 'local-' + timestamp;
+            const currentTime = formatTime(timestamp);
+
+            // Ekranda göstər (mənim mesajım kimi)
+            renderTextMessage(text, true, currentTime, tempId, 'sent', MY_NAME);
+            
+            // Serverə göndər
+            sendMessage(text, 'text', tempId, timestamp);
+            
+            // Yaddaşa yaz
+            saveChatHistory({ 
+                id: tempId, type: 'text', text: text, sender: 'me', 
+                senderName: MY_NAME, timestamp: timestamp, status: 'sent' 
+            });
+
+            input.value = ''; // Inputu təmizlə
+        });
+
+        // Şəkil yükləmə düyməsinə klik
+        uploadBtn.addEventListener('click', () => fileInput.click());
+        
+        // Fayl seçildikdə
+        fileInput.addEventListener('change', function () { 
+            if (this.files && this.files[0]) { 
+                selectedFile = this.files[0]; // Faylı yadda saxla
+                input.value = "📷 " + selectedFile.name; // Inputun içində fayl adını göstər
+            } 
+        });
+
+        // Serverə məlumat göndərmək üçün ümumi funksiya
+        function sendMessage(content, type, tempId, timestamp) {
+            if (socket.readyState === WebSocket.OPEN) { 
+                socket.send(JSON.stringify({ 
+                    text: content, type: type, sender: 'me', 
+                    tempId: tempId, timestamp: timestamp, senderName: MY_NAME 
+                })); 
+            } else { 
+                showToast("Qoşulmayır"); // Xəta bildirişi
+            }
+        }
+
+        // Şəkil (Fayl) göndərmə prosesi
+        function sendFile(file) {
+            if (socket.readyState !== WebSocket.OPEN) return showToast("Qoşulmayır");
+            
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                const timestamp = Date.now();
+                const todayDate = formatDate(timestamp);
+                
+                if (todayDate !== lastDisplayedDate) { 
+                    addDateSeparator(todayDate); 
+                    lastDisplayedDate = todayDate; 
+                }
+
+                const tempId = 'local-' + timestamp;
+                const currentTime = formatTime(timestamp);
+
+                // Ekrana şəkli çək
+                renderImageMessage(ev.target.result, true, currentTime, tempId, 'sent', MY_NAME);
+                
+                // Serverə Base64 formatında göndər
+                socket.send(JSON.stringify({ 
+                    type: 'file', data: ev.target.result, sender: 'me', 
+                    tempId: tempId, timestamp: timestamp, senderName: MY_NAME 
+                }));
+                
+                // Yaddaşa saxla və təmizlə
+                saveChatHistory({ 
+                    id: tempId, type: 'file', data: ev.target.result, 
+                    sender: 'me', senderName: MY_NAME, timestamp: timestamp, status: 'sent' 
+                });
+                selectedFile = null; 
+                fileInput.value = ''; 
+                input.value = '';
+            };
+            reader.readAsDataURL(file); // Faylı Base64-ə çevir
+        }
+
+        // --- SƏS YAZMA (RECORDING) ---
+
+        // Mikrofon düyməsinə klik
+        recordBtn.addEventListener('click', () => isRecording ? stopRecording() : startRecording());
+
+        // Səs yazmağa başla
+        async function startRecording() {
+            if (socket.readyState !== WebSocket.OPEN) return showToast("Qoşulmaya bilməz");
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true }); // Mikrofon icazəsi
+                mediaRecorder = new MediaRecorder(stream);
+                audioChunks = [];
+                
+                // Səs parçaları gəldikcə yığ
+                mediaRecorder.ondataavailable = e => audioChunks.push(e.data);
+                
+                // Yazı bitdikdə
+                mediaRecorder.onstop = () => {
+                    const audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
+                    
+                    // Əgər səs çox qısadırsa (səssizdirsə) ləğv et
+                    if (audioBlob.size < 100) { 
+                        showToast("Səs boşdur."); 
+                        stream.getTracks().forEach(t => t.stop()); 
+                        return; 
+                    }
+
+                    const reader = new FileReader();
+                    reader.readAsDataURL(audioBlob);
+                    reader.onloadend = () => {
+                        const base64data = reader.result;
+                        const timestamp = Date.now();
+                        const todayDate = formatDate(timestamp);
+                        
+                        if (todayDate !== lastDisplayedDate) { 
+                            addDateSeparator(todayDate); 
+                            lastDisplayedDate = todayDate; 
+                        }
+
+                        const tempId = 'local-' + timestamp;
+                        const currentTime = formatTime(timestamp);
+
+                        // Ekrana səs playeri qoy
+                        renderAudioMessage(base64data, true, currentTime, tempId, 'sent', MY_NAME);
+                        
+                        // Serverə göndər
+                        socket.send(JSON.stringify({ 
+                            type: 'audio', data: base64data, sender: 'me', 
+                            tempId: tempId, timestamp: timestamp, senderName: MY_NAME 
+                        }));
+                        
+                        saveChatHistory({ 
+                            id: tempId, type: 'audio', data: base64data, 
+                            sender: 'me', senderName: MY_NAME, timestamp: timestamp, status: 'sent' 
+                        });
+                    };
+                    stream.getTracks().forEach(t => t.stop()); // Mikrofonu bağla
+                };
+
+                mediaRecorder.start();
+                isRecording = true; 
+                recordBtn.classList.add('recording'); // Qırmızı animasiya
+                statusText.textContent = "Yazılır..."; 
+                input.disabled = true; // Yazı yazmağı qeyri-aktiv et
+            } catch (err) { 
+                console.error(err); 
+                showToast("Mikrofon xətası"); 
+            }
+        }
+
+        // Səs yazmanı dayandır
+        function stopRecording() {
+            if (mediaRecorder && isRecording) { 
+                mediaRecorder.stop(); 
+                isRecording = false; 
+                recordBtn.classList.remove('recording'); 
+                statusText.textContent = "Onlayn"; 
+                input.disabled = false; // Yazı yazmağı aktiv et
+            }
+        }
+
+        // --- UI YENİLƏMƏ FUNKSİYALARI ---
+
+        // "Oxundu" (read receipt) bildirişi göndər
+        function sendReadReceipt(msgId) { 
+            if (socket.readyState === WebSocket.OPEN) { 
+                socket.send(JSON.stringify({ type: 'read', id: msgId })); 
+            } 
+        }
+
+        // Mesajın statusunu (göndərildi/oxundu) vizual olaraq dəyişdir
+        function updateMessageStatus(id, newStatus) {
+            const entry = document.getElementById(id);
+            if (entry) {
+                const statusSpan = entry.querySelector('.msg-status');
+                if (statusSpan) {
+                    let icon = '✓', className = 'sent';
+                    if (newStatus === 'delivered') { icon = '✓✓'; className = 'delivered'; } 
+                    else if (newStatus === 'read') { icon = '✓✓'; className = 'read'; }
+                    
+                    statusSpan.textContent = icon; 
+                    statusSpan.className = `msg-status ${className}`;
+                }
+            }
+        }
+
+        // Tarix ayırcısı əlavə et
+        function addDateSeparator(dateString) {
+            const sep = document.createElement('div'); 
+            sep.className = 'date-separator'; 
+            sep.textContent = dateString; 
+            messagesDiv.appendChild(sep); 
+            scrollToBottom();
+        }
+
+        // Mesajın HTML strukturunu yaradır (Balon, vaxt, status)
+        function createMessageWrapper(isMe, timestamp, id, status, senderName) {
+            const entry = document.createElement('div');
+            entry.className = `message-entry ${isMe ? 'me' : 'them'}`; // Sağ və ya Sol dayanmaq
+            if (id) entry.id = id;
+            
+            // Mesaj balonu
+            const bubble = document.createElement('div');
+            bubble.className = `message ${isMe ? 'me' : ''}`;
+            
+            // Vaxt və status bölməsi
+            const meta = document.createElement('div');
+            meta.className = 'msg-meta';
+            
+            const timeSpan = document.createElement('span');
+            timeSpan.className = 'msg-time';
+            timeSpan.textContent = timestamp || new Date().toLocaleTimeString('az-AZ', { hour: '2-digit', minute: '2-digit' });
+            
+            meta.appendChild(timeSpan);
+
+            // Əgər mənim mesajımdırsa, status işarəsi (tik) əlavə et
+            if (isMe) {
+                const statusSpan = document.createElement('span');
+                let icon = '✓', className = 'sent';
+                if (status === 'delivered') { icon = '✓✓'; className = 'delivered'; } 
+                else if (status === 'read') { icon = '✓✓'; className = 'read'; }
+                
+                statusSpan.className = `msg-status ${className}`; 
+                statusSpan.textContent = icon; 
+                meta.appendChild(statusSpan);
+            }
+            
+            entry.appendChild(bubble); 
+            entry.appendChild(meta); 
+            messagesDiv.appendChild(entry); 
+            scrollToBottom();
+            
+            return bubble; // Məzmunun doldurulacağı balonu qaytar
+        }
+
+        // Mətn mesajını çap edir
+        function renderTextMessage(text, isMe, timestamp, id, status, senderName) { 
+            const bubble = createMessageWrapper(isMe, timestamp, id, status, senderName); 
+            bubble.textContent = text; 
+        }
+
+        // Şəkil mesajını çap edir
+        function renderImageMessage(src, isMe, timestamp, id, status, senderName) {
+            const bubble = createMessageWrapper(isMe, timestamp, id, status, senderName);
+            bubble.style.padding = "5px"; 
+            bubble.style.backgroundColor = "transparent"; // Balonun rəngini götür (şəkil öz böyüklüyündə olsun)
+            bubble.innerHTML = `<img src="${src}" onclick="window.open(this.src)">`; // Basmalıq şəkil
+        }
+
+        // Səs mesajını çap edir (Oynadıcı ilə)
+        function renderAudioMessage(src, isMe, timestamp, id, status, senderName) {
+            const bubble = createMessageWrapper(isMe, timestamp, id, status, senderName);
+            
+            // Player konteyneri
+            const wrapper = document.createElement('div'); 
+            wrapper.className = 'audio-player-wrapper';
+            
+            const playBtn = document.createElement('button'); 
+            playBtn.className = 'play-btn'; 
+            playBtn.innerHTML = playIconSvg; // Play ikonu
+            
+            const progressContainer = document.createElement('div'); 
+            progressContainer.className = 'progress-container';
+            
+            const progressFill = document.createElement('div'); 
+            progressFill.className = 'progress-bar-fill'; 
+            progressContainer.appendChild(progressFill);
+            
+            const durationDisplay = document.createElement('span'); 
+            durationDisplay.className = 'duration'; 
+            durationDisplay.textContent = '0:00';
+            
+            // Audio obyekti
+            const audio = new Audio(src); 
+            audio.preload = "metadata";
+
+            // Play/Pause düyməsi funksionallığı
+            playBtn.onclick = () => {
+                // Digər səsləri dayandır
+                document.querySelectorAll('audio').forEach(a => { if(a!==audio) { a.pause(); a.currentTime=0; }});
+                
+                if (audio.paused) { 
+                    audio.play().catch(e => console.log("Play xətası:", e)); 
+                    playBtn.innerHTML = pauseIconSvg; // Pause ikonuna keç
+                } else { 
+                    audio.pause(); 
+                    playBtn.innerHTML = playIconSvg; // Play ikonuna keç
+                }
+            };
+
+            // Audio hadisələri
+            audio.onplay = () => playBtn.innerHTML = pauseIconSvg;
+            audio.onpause = () => playBtn.innerHTML = playIconSvg;
+            
+            // Müddəti hesabla
+            audio.onloadedmetadata = () => {
+                const m = Math.floor(audio.duration / 60); 
+                let s = Math.floor(audio.duration % 60); 
+                durationDisplay.textContent = `${m}:${s < 10 ? '0'+s : s}`;
+            };
+
+            // Qabarın hərəkəti
+            audio.ontimeupdate = () => { 
+                if(!audio.duration) return; 
+                const pct = (audio.currentTime / audio.duration) * 100; 
+                progressFill.style.width = pct + '%'; 
+            };
+
+            // Səs bitdikdə
+            audio.onended = () => { 
+                playBtn.innerHTML = playIconSvg; 
+                progressFill.style.width = '0%'; 
+            };
+
+            // Qabara klikləməklə zamanı dəyiş
+            progressContainer.onclick = (e) => { 
+                const rect = progressContainer.getBoundingClientRect(); 
+                const pos = (e.clientX - rect.left) / rect.width; 
+                audio.currentTime = pos * audio.duration; 
+            };
+
+            // Elementləri yerləşdir
+            wrapper.appendChild(playBtn); 
+            wrapper.appendChild(progressContainer); 
+            wrapper.appendChild(durationDisplay); 
+            bubble.appendChild(wrapper);
+        }
+
+        // Sistem mesajı (məsələn: Serverə qoşuldu)
+        function addSystemMessage(text) {
+            const d = document.createElement('div'); 
+            d.className = 'date-separator'; 
+            d.style.background = "rgba(0,0,0,0.05)"; 
+            d.style.color = "#666"; 
+            d.textContent = text; 
+            messagesDiv.appendChild(d); 
+            scrollToBottom();
+        }
+
+        // Söhbəti ən aşağı endirmək (scroll)
+        function scrollToBottom() { messagesDiv.scrollTop = messagesDiv.scrollHeight; }
+
+        // Qoşulma statusunu vizual dəyişdir
+        function updateStatus(connected) {
+            statusDot.className = `dot ${connected ? 'active' : ''}`; // Nöqtə rəngi
+            statusText.textContent = connected ? "Onlayn" : "Qoşulmur..."; // Yazı
+            
+            // Qoşulmayıbsa düymələri söndür
+            uploadBtn.disabled = !connected; 
+            recordBtn.disabled = !connected; 
+            sendBtn.disabled = !connected; 
+            input.disabled = !connected;
+        }
+
+        // Toast (Xəbərdarlıq) göstər
+        function showToast(msg) {
+            const t = document.createElement('div'); 
+            t.className = 'toast'; 
+            t.textContent = msg; 
+            document.getElementById('toast-container').appendChild(t); 
+            setTimeout(() => t.remove(), 3000); // 3 saniyə sonra sil
+        }
+
+        // "Hamısını sil" düyməsinin funksionallığı
+        document.getElementById('clearAllBtn').addEventListener('click', () => {
+            if (confirm("Hamısını silinsin?")) {
+                try { 
+                    localStorage.removeItem(STORAGE_KEY); // Yaddaşı təmizlə
+                    messagesDiv.innerHTML = ''; // Ekranı təmizlə
+                    lastDisplayedDate = null; 
+                    
+                    // Serverə də təmizləmə əmri göndər
+                    if (socket.readyState === WebSocket.OPEN) { 
+                        socket.send(JSON.stringify({ type: 'clear_history' })); 
+                    } 
+                    showToast("Söhbətlər silindi."); 
+                } catch (e) { console.error(e); }
+            }
+        });
+    </script>
+</body>
+</html>
